@@ -22,7 +22,11 @@ COPY --chown=ray:users gcp_ptbr_pipeline ./gcp_ptbr_pipeline
 RUN pip install --no-cache-dir -e ".[io,processing]" \
     "gcsfs>=2024.6.0" \
     "spacy>=3.8,<4" \
-    "tokenizers>=0.20.0"
+    "tokenizers>=0.20.0" \
+    && pip install --no-cache-dir --upgrade --force-reinstall --no-deps \
+    "Brotli>=1.2.0" \
+    "filelock>=3.16.0" \
+    && python -c "import brotli; brotli.Decompressor().process(b'', output_buffer_limit=1024)"
 
 # Diretórios de cache em Local SSD (montado em /mnt/ssd no GKE)
 ENV HF_HOME=/mnt/ssd/hf_cache \

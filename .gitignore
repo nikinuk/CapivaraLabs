@@ -173,3 +173,6 @@ datasets/
 01_limpo/
 logs/
 removidos/
+
+# local archives
+projeto.zip

@@ -1,7 +1,7 @@
 HEAD_POD=$(kubectl get pod -n datatrove -l ray.io/node-type=head -o jsonpath='{.items[0].metadata.name}')
 
 kubectl exec -n datatrove "$HEAD_POD" -- \
-  ray job submit --address http://127.0.0.1:8265 -- bash -c '
+  ray job submit --address http://127.0.0.1:8265 --no-wait -- bash -c '
   set -e
   for STAGE in clean dedup split tokenizer tokenize merge report; do
     echo "========== INICIANDO ETAPA: \$STAGE (\$(date -u +%H:%M:%S)) =========="
@@ -17,3 +17,7 @@ kubectl exec -n datatrove "$HEAD_POD" -- \
     echo "========== CONCLUÍDA ETAPA: \$STAGE em \$((SECONDS - START))s =========="
   done
 '
+
+
+
+kubectl exec -n datatrove "$HEAD_POD" -- ray job logs --address http://127.0.0.1:8265 -f raysubmit_JwepaeJAFHnM17GX

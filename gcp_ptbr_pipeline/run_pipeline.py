@@ -84,7 +84,9 @@ def make_executor(
 ) -> PipelineExecutor:
     """Instancia ``RayPipelineExecutor`` (GKE + KubeRay) ou ``LocalPipelineExecutor``."""
     if settings.executor_mode == "ray":
-        ray_kwargs = {"resources": {"highmem": 1}} if highmem else None
+        # Nota: RayTaskManager do DataTrove monta PlacementGroup apenas com CPU/memory/GPU
+        # (não inclui `resources` customizados no bundle). Portanto, direcionamos nós highmem
+        # via `cpus_per_task` e `mem_per_cpu_gb`, evitando travamento do PlacementGroup.
         return RayPipelineExecutor(
             pipeline=pipeline,
             tasks=tasks,
@@ -94,7 +96,6 @@ def make_executor(
             logging_dir=logging_dir,
             depends=depends,
             randomize_start_duration=settings.randomize_start_duration if tasks > 1 else 0,
-            ray_remote_kwargs=ray_kwargs,
             time=time_limit_s,
         )
 
@@ -202,7 +203,13 @@ def run_stage_clean(settings: PipelineSettings, stj_format: str = "txt") -> None
                 backend="glotlid",
                 language_threshold=0.65,
             ),
-            GopherRepetitionFilter(language="por"),
+            GopherRepetitionFilter(
+                language="por",
+                # Acórdãos e decisões jurídicas repetem cabeçalhos/ementas e citações de súmulas
+                dup_n_grams=((5, 0.30), (6, 0.28), (7, 0.26), (8, 0.24), (9, 0.22), (10, 0.20))
+                if is_legal
+                else ((5, 0.15), (6, 0.14), (7, 0.13), (8, 0.12), (9, 0.11), (10, 0.10)),
+            ),
         ]
 
         if is_web:
@@ -221,13 +228,14 @@ def run_stage_clean(settings: PipelineSettings, stj_format: str = "txt") -> None
             if settings.aplicar_pii_web:
                 steps.append(BrazilianPIIFormatter())
         elif is_legal:
-            # Parâmetros calibrados para ementas e acórdãos (evita descartar peças curtas/estruturadas)
+            # Parâmetros calibrados para ementas e acórdãos (números de processo/artigos reduzem % alfabética)
             steps.append(
                 GopherQualityFilter(
                     language="por",
                     stop_words=PT_STOP_WORDS,
                     min_doc_words=30,
                     max_bullet_lines_ratio=None,
+                    max_non_alpha_words_ratio=0.60,
                 )
             )
             if settings.aplicar_pii_juridico:
@@ -309,7 +317,7 @@ def _run_minhash_group(
         logging_dir=f"{mh_logs}/s3_cluster",
         tasks=1,
         cpus_per_task=8 if settings.mode == "completo" else 2,
-        mem_per_cpu_gb=14.0 if settings.mode == "completo" else 4.0,
+        mem_per_cpu_gb=9.0 if settings.mode == "completo" else 4.0,
         depends=s2,
         highmem=True,
     )

@@ -1,0 +1,12 @@
+steps:
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "build"
+      - "-f"
+      - "gcp_ptbr_pipeline/infra/Dockerfile"
+      - "-t"
+      - "${_IMAGE_URI}"
+      - "."
+images:
+  - "${_IMAGE_URI}"
+timeout: "1800s"

@@ -3,12 +3,13 @@ from typing import Literal
 from datatrove.data import Document
 from datatrove.pipeline.filters.base_filter import BaseFilter
 from datatrove.pipeline.writers.disk_base import DiskWriter
+from datatrove.utils._import_utils import FASTTEXT_REQUIREMENT
 from datatrove.utils.lid import FT176LID, GlotLID
 
 
 class LanguageFilter(BaseFilter):
     name = "🌍 Language ID"
-    _requires_dependencies = [("fasttext", "fasttext-numpy2-wheel"), "fasteners"]
+    _requires_dependencies = [FASTTEXT_REQUIREMENT, "fasteners"]
 
     def __init__(
         self,

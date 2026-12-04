@@ -24,7 +24,8 @@ class LocalPipelineExecutor(PipelineExecutor):
         logging_dir: where to save logs, stats, etc. Should be parsable into a datatrove.io.DataFolder
         skip_completed: whether to skip tasks that were completed in
             previous runs. default: True
-        start_method: method to use to spawn a multiprocessing Pool (default: "forkserver")
+        start_method: method to use to spawn a multiprocessing Pool
+            (default: "forkserver" where available, otherwise "spawn" — e.g. on Windows)
         local_tasks: how many of the total tasks should be run on this node/machine. -1 for all
         local_rank_offset: the rank of the first task to run on this machine.
             Tasks [local_rank_offset, local_rank_offset + local_tasks] will be run.
@@ -41,7 +42,7 @@ class LocalPipelineExecutor(PipelineExecutor):
         logging_dir: DataFolderLike = None,
         depends: "LocalPipelineExecutor" = None,
         skip_completed: bool = True,
-        start_method: str = "forkserver",
+        start_method: str | None = None,
         local_tasks: int = -1,
         local_rank_offset: int = 0,
         randomize_start_duration: int = 0,
@@ -49,6 +50,9 @@ class LocalPipelineExecutor(PipelineExecutor):
         super().__init__(pipeline, logging_dir, skip_completed, randomize_start_duration)
         self.tasks = tasks
         self.workers = workers if workers != -1 else tasks
+        if start_method is None:
+            # "forkserver" is unavailable on Windows, where only "spawn" is supported
+            start_method = "forkserver" if "forkserver" in multiprocess.get_all_start_methods() else "spawn"
         self.start_method = start_method
         self.local_tasks = local_tasks if local_tasks != -1 else tasks
         self.local_rank_offset = local_rank_offset

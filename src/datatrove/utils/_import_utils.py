@@ -2,11 +2,16 @@ import importlib.metadata
 import importlib.resources
 import importlib.util
 import os
+import sys
 from functools import lru_cache
 from typing import NoReturn
 
 
 ASSETS_PATH = os.path.join(importlib.resources.files(__package__.split(".")[0]), "assets")
+
+# fasttext-numpy2-wheel publishes no Windows wheels and fasttext 0.9.2 fails to build with MSVC;
+# on Windows we rely on fasttext-predict, which ships wheels and provides the predict-only API datatrove uses
+FASTTEXT_REQUIREMENT = ("fasttext", "fasttext-predict" if sys.platform == "win32" else "fasttext-numpy2-wheel")
 
 
 def check_required_dependencies(step_name: str, required_dependencies: list[str] | list[tuple[str, str]]):

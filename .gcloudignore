@@ -1,0 +1,10 @@
+.git/
+.venv/
+__pycache__/
+*.pyc
+01_limpo/
+logs/
+removidos/
+*.ipynb
+tests/
+examples/

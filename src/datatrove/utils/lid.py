@@ -2,7 +2,7 @@ from abc import abstractmethod
 
 from datatrove.data import Document
 from datatrove.io import cached_asset_path_or_download
-from datatrove.utils._import_utils import check_required_dependencies
+from datatrove.utils._import_utils import FASTTEXT_REQUIREMENT, check_required_dependencies
 
 
 class LID:
@@ -38,7 +38,7 @@ class FastTextLID(LID):
     @property
     def model(self):
         if self._model is None:
-            check_required_dependencies("lid", [("fasttext", "fasttext-numpy2-wheel")])
+            check_required_dependencies("lid", [FASTTEXT_REQUIREMENT])
             from fasttext.FastText import _FastText
 
             model_file = cached_asset_path_or_download(
@@ -52,7 +52,8 @@ class FastTextLID(LID):
 
     def predict(self, doc: Document) -> tuple[tuple[str, int], dict[str, float]]:
         langs, scores = self.model.predict(doc.text.replace("\n", " "), k=self.k)
-        lang_pairs = {lang.split("__")[2]: score.item() for lang, score in zip(langs, scores)}
+        # float() instead of .item(): fasttext-predict (used on Windows) returns plain floats, not numpy scalars
+        lang_pairs = {lang.split("__")[2]: float(score) for lang, score in zip(langs, scores)}
         best_lang_pair = max(lang_pairs.items(), key=lambda x: x[1])
         return best_lang_pair, {
             lang: lang_pairs.get(lang, 0.0) for lang in self.languages

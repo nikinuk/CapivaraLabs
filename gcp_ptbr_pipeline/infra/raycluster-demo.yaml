@@ -1,0 +1,150 @@
+# Manifesto KubeRay enxuto para teste end-to-end em modo "demo" (20M tokens)
+# Custo estimado da corrida completa (~15-25 min): ~US$ 0,50 a US$ 1,50 em us-central1
+apiVersion: ray.io/v1
+kind: RayCluster
+metadata:
+  name: datatrove-ptbr-demo
+  namespace: datatrove
+spec:
+  rayVersion: "2.40.0"
+  enableInTreeAutoscaling: true
+  autoscalerOptions:
+    upscalingMode: Default
+    idleTimeoutSeconds: 180
+
+  headGroupSpec:
+    rayStartParams:
+      dashboard-host: "0.0.0.0"
+      num-cpus: "0"
+    template:
+      spec:
+        serviceAccountName: datatrove-ksa
+        nodeSelector:
+          pool: head
+        containers:
+          - name: ray-head
+            image: REGION-docker.pkg.dev/PROJECT_ID/datatrove/datatrove-ptbr:latest
+            imagePullPolicy: Always
+            ports:
+              - containerPort: 6379
+                name: gcs-server
+              - containerPort: 8265
+                name: dashboard
+              - containerPort: 10001
+                name: client
+            resources:
+              limits:
+                cpu: "3"
+                memory: "12Gi"
+              requests:
+                cpu: "2"
+                memory: "8Gi"
+            env:
+              - name: HF_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: hf-secret
+                    key: HF_TOKEN
+                    optional: true
+              - name: DATATROVE_BUCKET
+                value: "gs://BUCKET_NAME"
+              - name: DATATROVE_RAW_STJ
+                value: "gs://BUCKET_NAME/raw"
+            volumeMounts:
+              - name: scratch-ssd
+                mountPath: /mnt/ssd
+        volumes:
+          - name: scratch-ssd
+            emptyDir: {}
+
+  workerGroupSpecs:
+    # 1 a 2 nós Spot n2-standard-8 (8 vCPU, 32 GB RAM cada)
+    - groupName: cpu-spot-workers
+      replicas: 1
+      minReplicas: 0
+      maxReplicas: 2
+      rayStartParams: {}
+      template:
+        spec:
+          serviceAccountName: datatrove-ksa
+          nodeSelector:
+            pool: cpu-spot
+          tolerations:
+            - key: "cloud.google.com/gke-spot"
+              operator: "Equal"
+              value: "true"
+              effect: "NoSchedule"
+          containers:
+            - name: ray-worker
+              image: REGION-docker.pkg.dev/PROJECT_ID/datatrove/datatrove-ptbr:latest
+              imagePullPolicy: Always
+              resources:
+                limits:
+                  cpu: "7"
+                  memory: "26Gi"
+                requests:
+                  cpu: "6"
+                  memory: "22Gi"
+              env:
+                - name: HF_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: hf-secret
+                      key: HF_TOKEN
+                      optional: true
+                - name: DATATROVE_BUCKET
+                  value: "gs://BUCKET_NAME"
+                - name: DATATROVE_RAW_STJ
+                  value: "gs://BUCKET_NAME/raw"
+              volumeMounts:
+                - name: scratch-ssd
+                  mountPath: /mnt/ssd
+          volumes:
+            - name: scratch-ssd
+              emptyDir: {}
+
+    # 1 nó On-Demand n2-highmem-8 (8 vCPU, 64 GB RAM) para MinHash S3, BPE e Merge
+    - groupName: highmem-worker
+      replicas: 0
+      minReplicas: 0
+      maxReplicas: 1
+      rayStartParams:
+        resources: '"{\"highmem\": 1}"'
+      template:
+        spec:
+          serviceAccountName: datatrove-ksa
+          nodeSelector:
+            pool: highmem
+          tolerations:
+            - key: "workload"
+              operator: "Equal"
+              value: "highmem"
+              effect: "NoSchedule"
+          containers:
+            - name: ray-worker
+              image: REGION-docker.pkg.dev/PROJECT_ID/datatrove/datatrove-ptbr:latest
+              imagePullPolicy: Always
+              resources:
+                limits:
+                  cpu: "7"
+                  memory: "56Gi"
+                requests:
+                  cpu: "6"
+                  memory: "48Gi"
+              env:
+                - name: HF_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: hf-secret
+                      key: HF_TOKEN
+                      optional: true
+                - name: DATATROVE_BUCKET
+                  value: "gs://BUCKET_NAME"
+                - name: DATATROVE_RAW_STJ
+                  value: "gs://BUCKET_NAME/raw"
+              volumeMounts:
+                - name: scratch-ssd
+                  mountPath: /mnt/ssd
+          volumes:
+            - name: scratch-ssd
+              emptyDir: {}

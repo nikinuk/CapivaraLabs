@@ -167,3 +167,9 @@ node_modules/
 
 # benchmark data
 examples/inference/benchmark/results/
+
+# dataset files
+datasets/
+01_limpo/
+logs/
+removidos/

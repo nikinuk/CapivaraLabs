@@ -1,0 +1,19 @@
+HEAD_POD=$(kubectl get pod -n datatrove -l ray.io/node-type=head -o jsonpath='{.items[0].metadata.name}')
+
+kubectl exec -n datatrove "$HEAD_POD" -- \
+  ray job submit --address http://127.0.0.1:8265 -- bash -c '
+  set -e
+  for STAGE in clean dedup split tokenizer tokenize merge report; do
+    echo "========== INICIANDO ETAPA: \$STAGE (\$(date -u +%H:%M:%S)) =========="
+    START=\$SECONDS
+    python -m gcp_ptbr_pipeline.run_pipeline \
+      --stage "\$STAGE" \
+      --mode demo \
+      --executor ray \
+      --bucket "gs://ds-local" \
+      --raw-stj "gs://ds-local/raw" \
+      --run-name demo_20m_gcp_v1 \
+      --stj-format txt
+    echo "========== CONCLUÍDA ETAPA: \$STAGE em \$((SECONDS - START))s =========="
+  done
+'

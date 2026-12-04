@@ -108,6 +108,17 @@ def make_executor(
     )
 
 
+def _run_checked(executor: PipelineExecutor, label: str) -> None:
+    """Executa o ``PipelineExecutor`` e falha imediatamente se algum rank ficar incompleto."""
+    executor.run()
+    incomplete = executor.get_incomplete_ranks(skip_completed=True)
+    if incomplete:
+        raise RuntimeError(
+            f"Etapa '{label}' terminou com {len(incomplete)}/{executor.world_size} ranks incompletos "
+            f"(primeiros ranks: {incomplete[:10]}). Verifique os logs em {executor.logging_dir.path}."
+        )
+
+
 def _make_hf_adapter(text_key: str, fonte: str, categoria: str, licenca: str) -> Callable:
     """Cria adapter serializável para extrair texto e apenas ``META_CAMPOS`` relevantes."""
     meta_campos = tuple(META_CAMPOS)
@@ -236,7 +247,7 @@ def run_stage_clean(settings: PipelineSettings, stj_format: str = "txt") -> None
             cpus_per_task=1,
             mem_per_cpu_gb=3.0,
         )
-        executor.run()
+        _run_checked(executor, f"clean/{source.nome}")
 
 
 def _run_minhash_group(
@@ -315,7 +326,7 @@ def _run_minhash_group(
         mem_per_cpu_gb=4.0,
         depends=s3,
     )
-    s4.run()
+    _run_checked(s4, f"dedup/{group_name}")
 
 
 def run_stage_dedup(settings: PipelineSettings) -> None:
@@ -390,7 +401,7 @@ def run_stage_split(settings: PipelineSettings) -> None:
             cpus_per_task=1,
             mem_per_cpu_gb=2.5,
         )
-        executor.run()
+        _run_checked(executor, f"split/{fatia}")
 
 
 def run_stage_tokenizer(settings: PipelineSettings) -> None:
@@ -417,7 +428,7 @@ def run_stage_tokenizer(settings: PipelineSettings) -> None:
         mem_per_cpu_gb=4.0,
         highmem=True,
     )
-    executor.run()
+    _run_checked(executor, "tokenizer")
 
 
 def run_stage_tokenize(settings: PipelineSettings) -> None:
@@ -456,7 +467,7 @@ def run_stage_tokenize(settings: PipelineSettings) -> None:
                 cpus_per_task=2 if settings.mode == "completo" else 1,
                 mem_per_cpu_gb=3.0,
             )
-            executor.run()
+            _run_checked(executor, f"tokenize/{split}/{fatia}")
 
 
 def run_stage_merge(settings: PipelineSettings) -> None:
@@ -520,7 +531,7 @@ def run_stage_merge(settings: PipelineSettings) -> None:
             mem_per_cpu_gb=8.0 if settings.mode == "completo" else 4.0,
             highmem=True,
         )
-        executor.run()
+        _run_checked(executor, f"merge/{filename}")
 
 
 def run_stage_report(settings: PipelineSettings, resolve_hf_revisions: bool = True) -> None:

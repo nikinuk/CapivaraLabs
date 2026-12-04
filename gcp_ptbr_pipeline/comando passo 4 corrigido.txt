@@ -20,4 +20,4 @@ kubectl exec -n datatrove "$HEAD_POD" -- \
 
 
 
-kubectl exec -n datatrove "$HEAD_POD" -- ray job logs --address http://127.0.0.1:8265 -f raysubmit_JwepaeJAFHnM17GX
+kubectl exec -n datatrove "$HEAD_POD" -- ray job logs --address http://127.0.0.1:8265 -f raysubmit_Wbc784GvuyTiEds5
